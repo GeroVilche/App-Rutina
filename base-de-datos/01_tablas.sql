@@ -20,7 +20,7 @@ create table tareas (
 -- =========================================
 create table cumplimientos (
     id uuid primary key default gen_random_uuid(),
-    usuario_id uuid not null references tareas(id) on delete cascade,
+    usuario_id uuid not null references auth.users(id) on delete cascade,
     tarea_id uuid not null references tareas(id) on delete cascade,
     fecha date not null,
     monedas_ganadas int not null,
