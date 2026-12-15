@@ -1,0 +1,4 @@
+# Contraseñas y claves: nunca se suben
+.env
+.env.*
+*.txt
