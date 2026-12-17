@@ -1,14 +1,11 @@
-import { useState } from "react"
-
-function Tarea ({ nombre, monedas }) {
-    const [completada, setCompletada] = useState(false)
+function Tarea ({ nombre, monedas, completada, onToggle}) {
 
     return (
         <li>
             <input
                 type="checkbox"
                 checked={completada}
-                onChange={() => setCompletada(!completada)}
+                onChange={onToggle}
             />
             {nombre}, +{monedas}  {completada ? "✅" : ""}
         </li>

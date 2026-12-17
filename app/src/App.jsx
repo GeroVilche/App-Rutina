@@ -1,5 +1,6 @@
 import './App.css'
 import Tarea from './components/Tarea.jsx'
+import { useState } from 'react'
 
 const tareas = [
   { id: 1, nombre: "Levantarme a horario", monedas: 30 },
@@ -9,12 +10,30 @@ const tareas = [
 ]
 
 function App() {
+  const [completadas, setCompletadas] = useState([])
+  function alternarTarea(id) {
+    if (completadas.includes(id)) {
+      setCompletadas(completadas.filter((idCompletado) => idCompletado !== id))
+    } else {
+      setCompletadas([...completadas, id])
+    }
+  }
+  const totalMonedas = tareas
+    .filter((tarea) => completadas.includes(tarea.id))
+    .reduce((suma, tarea) => suma + tarea.monedas, 0)
   return (
     <>
       <h1>Hoy</h1>
+      <p>Monedas de hoy: {totalMonedas}</p>
       <ul>
         {tareas.map((tarea) => (
-          <Tarea key={tarea.id} nombre={tarea.nombre} monedas={tarea.monedas} />
+          <Tarea  
+              key={tarea.id} 
+              nombre={tarea.nombre} 
+              monedas={tarea.monedas} 
+              completada={completadas.includes(tarea.id)}
+              onToggle={() => alternarTarea(tarea.id)} 
+          />
         ))}
       </ul>
     </>
