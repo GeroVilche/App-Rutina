@@ -2,7 +2,7 @@ function Tarea ({ nombre, monedas }) {
     return (
         <li>
             <input type="checkbox" />
-            {nombre} | +{monedas}
+            {nombre}  +{monedas}
         </li>
     )
 }
