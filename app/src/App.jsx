@@ -1,6 +1,7 @@
 import './App.css'
 import Tarea from './components/Tarea.jsx'
 import { useState } from 'react'
+import { supabase } from './lib/supabase.js'
 
 const tareas = [
   { id: 1, nombre: "Levantarme a horario", monedas: 30 },
@@ -21,9 +22,17 @@ function App() {
   const totalMonedas = tareas
     .filter((tarea) => completadas.includes(tarea.id))
     .reduce((suma, tarea) => suma + tarea.monedas, 0)
+
+  async function probarConexion() {
+    const { data, error } = await supabase.from('tareas').select('*')
+    console.log('data:', data)
+    console.log('error:', error)
+  }
+
   return (
     <>
       <h1>Hoy</h1>
+      <button onClick={probarConexion}>Probar conexión</button>
       <p>Monedas de hoy: {totalMonedas}</p>
       <ul>
         {tareas.map((tarea) => (
