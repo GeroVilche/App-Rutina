@@ -4,13 +4,6 @@ import { useState, useEffect } from 'react'
 import { supabase } from './lib/supabase.js'
 import Login from './components/Login.jsx'
 
-const tareas = [
-  { id: 1, nombre: "Levantarme a horario", monedas: 30 },
-  { id: 2, nombre: "Bloque de proyecto", monedas: 25 },
-  { id: 3, nombre: "Cepillarme los dientes", monedas: 5 },
-  { id: 4, nombre: "Limpiar la cocina", monedas: 15 },
-]
-
 function App() {
   const [sesion, setSesion] = useState(null)
 
@@ -20,6 +13,29 @@ function App() {
     })
     return () => data.subscription.unsubscribe()
   }, [])
+  
+  const [tareas, setTareas] = useState([])
+
+  useEffect(() => {
+    if (!sesion) return
+
+    async function cargarTareas() {
+      const { data, error } = await supabase
+        .from('tareas')
+        .select('*')
+        .eq('activa', true)
+        .order('creado_en')
+
+      if (error) {
+        console.error(error)
+        return
+      }
+      setTareas(data)
+    }
+
+    cargarTareas()
+  }, [sesion])
+
   const [completadas, setCompletadas] = useState([])
   function alternarTarea(id) {
     if (completadas.includes(id)) {
@@ -32,18 +48,12 @@ function App() {
     .filter((tarea) => completadas.includes(tarea.id))
     .reduce((suma, tarea) => suma + tarea.monedas, 0)
 
-  async function probarConexion() {
-    const { data, error } = await supabase.from('tareas').select('*')
-    console.log('data:', data)
-    console.log('error:', error)
-  }
   if (!sesion) {
     return <Login />
   }
   return (
     <>
       <h1>Hoy</h1>
-      <button onClick={probarConexion}>Probar conexión</button>
       <button onClick={() => supabase.auth.signOut()}>Cerrar sesión</button>
       <p>Monedas de hoy: {totalMonedas}</p>
       <ul>
