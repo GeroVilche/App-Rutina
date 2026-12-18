@@ -143,6 +143,43 @@ function App() {
     }
   }
 
+  async function comprarRecompensa(recompensa) {
+    if (saldo < recompensa.costo) return
+
+    const { data: canje, error } = await supabase
+      .from('canjes')
+      .insert({
+        usuario_id: sesion.user.id,
+        recompensa_id: recompensa.id,
+        costo_pagado: recompensa.costo,
+        fecha: diaDeLaApp(),
+      })
+      .select()
+      .single()
+
+    if (error) {
+      console.error(error)
+      return
+    }
+
+    const respuestaMovimiento = await supabase
+      .from('movimientos')
+      .insert({
+        usuario_id: sesion.user.id,
+        cantidad: -recompensa.costo,
+        motivo: 'canje',
+        canje_id: canje.id,
+        fecha: diaDeLaApp(),
+      })
+
+    if (respuestaMovimiento.error) {
+      console.error(respuestaMovimiento.error)
+      return
+    }
+
+    setSaldo(saldo - recompensa.costo)
+  }
+
   const totalMonedas = tareas
     .filter((tarea) => completadas.includes(tarea.id))
     .reduce((suma, tarea) => suma + tarea.monedas, 0)
@@ -182,6 +219,8 @@ function App() {
               key={recompensa.id}
               nombre={recompensa.nombre}
               costo={recompensa.costo}
+              puedeComprar={saldo >= recompensa.costo}
+              onComprar={() => comprarRecompensa(recompensa)}
             />
           ))}
         </ul>
