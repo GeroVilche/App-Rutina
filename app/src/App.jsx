@@ -3,6 +3,7 @@ import Tarea from './components/Tarea.jsx'
 import { useState, useEffect } from 'react'
 import { supabase } from './lib/supabase.js'
 import Login from './components/Login.jsx'
+import NuevaTarea from './components/NuevaTarea.jsx'
 
 function App() {
   const [sesion, setSesion] = useState(null)
@@ -13,7 +14,7 @@ function App() {
     })
     return () => data.subscription.unsubscribe()
   }, [])
-  
+
   const [tareas, setTareas] = useState([])
 
   useEffect(() => {
@@ -54,6 +55,10 @@ function App() {
   return (
     <>
       <h1>Hoy</h1>
+        <NuevaTarea
+          usuarioId={sesion.user.id}
+          onTareaCreada={(tareaNueva) => setTareas([...tareas, tareaNueva])}
+        />
       <button onClick={() => supabase.auth.signOut()}>Cerrar sesión</button>
       <p>Monedas de hoy: {totalMonedas}</p>
       <ul>
