@@ -5,6 +5,8 @@ import { supabase } from './lib/supabase.js'
 import Login from './components/Login.jsx'
 import NuevaTarea from './components/NuevaTarea.jsx'
 import { diaDeLaApp } from './lib/fechas.js'
+import NuevaRecompensa from './components/NuevaRecompensa.jsx'
+import Recompensa from './components/Recompensa.jsx'
 
 function App() {
   const [sesion, setSesion] = useState(null)
@@ -19,6 +21,7 @@ function App() {
   const [tareas, setTareas] = useState([])
   const [completadas, setCompletadas] = useState([])
   const [saldo, setSaldo] = useState(0)
+  const [recompensas, setRecompensas] = useState([])
 
   useEffect(() => {
     if (!sesion) return
@@ -56,6 +59,18 @@ function App() {
         return
       }
       setSaldo(movimientos.data.reduce((suma, movimiento) => suma + movimiento.cantidad, 0))
+
+      const respuestaRecompensas = await supabase
+        .from('recompensas')
+        .select('*')
+        .eq('activa', true)
+        .order('costo')
+
+      if (respuestaRecompensas.error) {
+        console.error(respuestaRecompensas.error)
+        return
+      }
+      setRecompensas(respuestaRecompensas.data)
     }
 
     cargarTareas()
@@ -156,6 +171,20 @@ function App() {
           />
         ))}
       </ul>
+      <h2>Tienda</h2>
+        <NuevaRecompensa 
+          usuarioId={sesion.user.id}
+          onRecompensaCreada={(recompensaNueva) => setRecompensas([...recompensas, recompensaNueva])}
+        />
+        <ul>
+          {recompensas.map((recompensa) => (
+            <Recompensa 
+              key={recompensa.id}
+              nombre={recompensa.nombre}
+              costo={recompensa.costo}
+            />
+          ))}
+        </ul>
     </>
   )
 }
