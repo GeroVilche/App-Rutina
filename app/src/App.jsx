@@ -1,7 +1,8 @@
 import './App.css'
 import Tarea from './components/Tarea.jsx'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { supabase } from './lib/supabase.js'
+import Login from './components/Login.jsx'
 
 const tareas = [
   { id: 1, nombre: "Levantarme a horario", monedas: 30 },
@@ -11,6 +12,14 @@ const tareas = [
 ]
 
 function App() {
+  const [sesion, setSesion] = useState(null)
+
+  useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange((evento, nuevaSesion) => {
+      setSesion(nuevaSesion)
+    })
+    return () => data.subscription.unsubscribe()
+  }, [])
   const [completadas, setCompletadas] = useState([])
   function alternarTarea(id) {
     if (completadas.includes(id)) {
@@ -28,11 +37,14 @@ function App() {
     console.log('data:', data)
     console.log('error:', error)
   }
-
+  if (!sesion) {
+    return <Login />
+  }
   return (
     <>
       <h1>Hoy</h1>
       <button onClick={probarConexion}>Probar conexión</button>
+      <button onClick={() => supabase.auth.signOut()}>Cerrar sesión</button>
       <p>Monedas de hoy: {totalMonedas}</p>
       <ul>
         {tareas.map((tarea) => (
