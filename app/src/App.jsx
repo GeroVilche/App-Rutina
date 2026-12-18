@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { supabase } from './lib/supabase.js'
 import Login from './components/Login.jsx'
 import NuevaTarea from './components/NuevaTarea.jsx'
+import { diaDeLaApp } from './lib/fechas.js'
 
 function App() {
   const [sesion, setSesion] = useState(null)
@@ -16,6 +17,7 @@ function App() {
   }, [])
 
   const [tareas, setTareas] = useState([])
+  const [completadas, setCompletadas] = useState([])
 
   useEffect(() => {
     if (!sesion) return
@@ -32,19 +34,53 @@ function App() {
         return
       }
       setTareas(data)
+
+      const respuesta = await supabase
+        .from('cumplimientos')
+        .select('tarea_id')
+        .eq('fecha', diaDeLaApp())
+
+      if (respuesta.error) {
+        console.error(respuesta.error)
+        return
+      }
+      setCompletadas(respuesta.data.map((cumplimiento) => cumplimiento.tarea_id))
     }
 
     cargarTareas()
   }, [sesion])
 
-  const [completadas, setCompletadas] = useState([])
-  function alternarTarea(id) {
-    if (completadas.includes(id)) {
-      setCompletadas(completadas.filter((idCompletado) => idCompletado !== id))
+  async function alternarTarea(tarea) {
+    if (completadas.includes(tarea.id)) {
+      const { error } = await supabase
+        .from('cumplimientos')
+        .delete()
+        .eq('tarea_id', tarea.id)
+        .eq('fecha', diaDeLaApp())
+
+      if (error) {
+        console.error(error)
+        return
+      }
+      setCompletadas(completadas.filter((idCompletado) => idCompletado !== tarea.id))
     } else {
-      setCompletadas([...completadas, id])
+      const { error } = await supabase
+        .from('cumplimientos')
+        .insert({
+          usuario_id: sesion.user.id,
+          tarea_id: tarea.id,
+          fecha: diaDeLaApp(),
+          monedas_ganadas: tarea.monedas,
+        })
+
+      if (error) {
+        console.error(error)
+        return
+      }
+      setCompletadas([...completadas, tarea.id])
     }
   }
+
   const totalMonedas = tareas
     .filter((tarea) => completadas.includes(tarea.id))
     .reduce((suma, tarea) => suma + tarea.monedas, 0)
@@ -68,7 +104,7 @@ function App() {
               nombre={tarea.nombre} 
               monedas={tarea.monedas} 
               completada={completadas.includes(tarea.id)}
-              onToggle={() => alternarTarea(tarea.id)} 
+              onToggle={() => alternarTarea(tarea)} 
           />
         ))}
       </ul>
