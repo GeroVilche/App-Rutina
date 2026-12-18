@@ -18,6 +18,7 @@ function App() {
 
   const [tareas, setTareas] = useState([])
   const [completadas, setCompletadas] = useState([])
+  const [saldo, setSaldo] = useState(0)
 
   useEffect(() => {
     if (!sesion) return
@@ -45,6 +46,16 @@ function App() {
         return
       }
       setCompletadas(respuesta.data.map((cumplimiento) => cumplimiento.tarea_id))
+
+      const movimientos = await supabase
+        .from('movimientos')
+        .select('cantidad')
+
+      if (movimientos.error) {
+        console.error(movimientos.error)
+        return
+      }
+      setSaldo(movimientos.data.reduce((suma, movimiento) => suma + movimiento.cantidad, 0))
     }
 
     cargarTareas()
@@ -62,9 +73,26 @@ function App() {
         console.error(error)
         return
       }
+
+      const respuestaMovimiento = await supabase
+        .from('movimientos')
+        .insert({
+          usuario_id: sesion.user.id,
+          cantidad: -tarea.monedas,
+          motivo: 'tarea',
+          fecha: diaDeLaApp(),
+        })
+      
+      if (respuestaMovimiento.error) {
+        console.error(respuestaMovimiento.error)
+        return
+      }
+
       setCompletadas(completadas.filter((idCompletado) => idCompletado !== tarea.id))
+      setSaldo(saldo - tarea.monedas)
+
     } else {
-      const { error } = await supabase
+      const { data: cumplimiento, error } = await supabase
         .from('cumplimientos')
         .insert({
           usuario_id: sesion.user.id,
@@ -72,12 +100,31 @@ function App() {
           fecha: diaDeLaApp(),
           monedas_ganadas: tarea.monedas,
         })
+        .select()
+        .single()
 
       if (error) {
         console.error(error)
         return
       }
+
+      const respuestaMovimiento = await supabase
+        .from('movimientos')
+        .insert({
+            usuario_id: sesion.user.id,
+            cantidad: tarea.monedas,
+            motivo: 'tarea',
+            cumplimiento_id: cumplimiento.id,
+            fecha: diaDeLaApp(),
+        })
+
+      if (respuestaMovimiento.error) {
+        console.error(respuestaMovimiento.error)
+        return
+      }
+
       setCompletadas([...completadas, tarea.id])
+      setSaldo(saldo + tarea.monedas)
     }
   }
 
@@ -97,6 +144,7 @@ function App() {
         />
       <button onClick={() => supabase.auth.signOut()}>Cerrar sesión</button>
       <p>Monedas de hoy: {totalMonedas}</p>
+      <p>Saldo: {saldo} monedas</p>
       <ul>
         {tareas.map((tarea) => (
           <Tarea  
