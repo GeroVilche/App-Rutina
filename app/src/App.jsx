@@ -7,6 +7,7 @@ import NuevaTarea from './components/NuevaTarea.jsx'
 import { diaDeLaApp } from './lib/fechas.js'
 import NuevaRecompensa from './components/NuevaRecompensa.jsx'
 import Recompensa from './components/Recompensa.jsx'
+import { tocaHoy } from './lib/tareas.js'
 
 function App() {
   const [sesion, setSesion] = useState(null)
@@ -180,7 +181,9 @@ function App() {
     setSaldo(saldo - recompensa.costo)
   }
 
-  const totalMonedas = tareas
+  const tareasDeHoy = tareas.filter((tarea) => tocaHoy(tarea, diaDeLaApp()))
+
+  const totalMonedas = tareasDeHoy
     .filter((tarea) => completadas.includes(tarea.id))
     .reduce((suma, tarea) => suma + tarea.monedas, 0)
 
@@ -198,7 +201,7 @@ function App() {
       <p>Monedas de hoy: {totalMonedas}</p>
       <p>Saldo: {saldo} monedas</p>
       <ul>
-        {tareas.map((tarea) => (
+        {tareasDeHoy.map((tarea) => (
           <Tarea  
               key={tarea.id} 
               nombre={tarea.nombre} 

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { supabase } from '../lib/supabase.js'
+import { diaDeLaApp } from '../lib/fechas.js'
 
 function NuevaTarea({ usuarioId, onTareaCreada }) {
     const [nombre, setNombre] = useState('')
@@ -19,7 +20,7 @@ function NuevaTarea({ usuarioId, onTareaCreada }) {
                 nombre: nombre.trim(),
                 monedas: Number(monedas),
                 frecuencia: frecuencia,
-                fecha: new Date().toLocaleDateString('en-CA'),
+                fecha: diaDeLaApp(),
             })
             .select()
             .single()
