@@ -1,4 +1,4 @@
-function Tarea ({ nombre, monedas, completada, onToggle}) {
+function Tarea ({ nombre, monedas, completada, onToggle, racha }) {
 
     return (
         <li>
@@ -7,7 +7,8 @@ function Tarea ({ nombre, monedas, completada, onToggle}) {
                 checked={completada}
                 onChange={onToggle}
             />
-            {nombre}, +{monedas}  {completada ? "✅" : ""}
+            {nombre} {monedas > 0 && <span>+{monedas}</span>}  {completada ? "✅" : ""}
+            {racha > 0 && <span> 🔥 {racha}</span>}
         </li>
     )
 }
