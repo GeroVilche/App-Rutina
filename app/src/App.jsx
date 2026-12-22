@@ -23,7 +23,7 @@ function App() {
   }, [])
 
   const [tareas, setTareas] = useState([])
-  const [completadas, setCompletadas] = useState([])
+  const [cumplimientosHoy, setCumplimientosHoy] = useState([])
   const [saldo, setSaldo] = useState(0)
   const [recompensas, setRecompensas] = useState([])
   const [historial, setHistorial] = useState([])
@@ -46,14 +46,14 @@ function App() {
 
       const respuesta = await supabase
         .from('cumplimientos')
-        .select('tarea_id')
+        .select('tarea_id, numero, monedas_ganadas')
         .eq('fecha', diaDeLaApp())
 
       if (respuesta.error) {
         console.error(respuesta.error)
         return
       }
-      setCompletadas(respuesta.data.map((cumplimiento) => cumplimiento.tarea_id))
+      setCumplimientosHoy(respuesta.data)
 
       const movimientos = await supabase
         .from('movimientos')
@@ -78,9 +78,9 @@ function App() {
       setRecompensas(respuestaRecompensas.data)
 
       const respuestaHistorial = await supabase
-      .from('cumplimientos')
-      .select('tarea_id, fecha')
-      .lt('fecha', diaDeLaApp())
+        .from('cumplimientos')
+        .select('tarea_id, fecha')
+        .lt('fecha', diaDeLaApp())
 
       if (respuestaHistorial.error) {
         console.error(respuestaHistorial.error)
@@ -92,64 +92,39 @@ function App() {
     cargarTareas()
   }, [sesion])
 
-  async function alternarTarea(tarea) {
-    if (completadas.includes(tarea.id)) {
-      const { error } = await supabase
-        .from('cumplimientos')
-        .delete()
-        .eq('tarea_id', tarea.id)
-        .eq('fecha', diaDeLaApp())
+  async function sumarVez(tarea) {
+    const veces = vecesHoy(tarea)
+    if (veces >= tarea.maximo) return
 
-      if (error) {
-        console.error(error)
-        return
-      }
+    const numero = veces + 1
+    const monedas = numero <= tarea.meta ? tarea.monedas : tarea.monedas_extra
 
-      if (tarea.monedas > 0) {
-        const respuestaMovimiento = await supabase
-          .from('movimientos')
-          .insert({
-            usuario_id: sesion.user.id,
-            cantidad: -tarea.monedas,
-            motivo: 'tarea',
-            fecha: diaDeLaApp(),
-          })
-        
-        if (respuestaMovimiento.error) {
-          console.error(respuestaMovimiento.error)
-          return
-        }
-      }
+    const { data: cumplimiento, error } = await supabase
+      .from('cumplimientos')
+      .insert({
+        usuario_id: sesion.user.id,
+        tarea_id: tarea.id,
+        fecha: diaDeLaApp(),
+        numero: numero,
+        monedas_ganadas: monedas,
+      })
+      .select()
+      .single()
 
-      setCompletadas(completadas.filter((idCompletado) => idCompletado !== tarea.id))
-      setSaldo(saldo - tarea.monedas)
+    if (error) {
+      console.error(error)
+      return
+    }
 
-    } else {
-      const { data: cumplimiento, error } = await supabase
-        .from('cumplimientos')
-        .insert({
-          usuario_id: sesion.user.id,
-          tarea_id: tarea.id,
-          fecha: diaDeLaApp(),
-          monedas_ganadas: tarea.monedas,
-        })
-        .select()
-        .single()
-
-      if (error) {
-        console.error(error)
-        return
-      }
-
-    if (tarea.monedas > 0) {
+    if (monedas > 0) {
       const respuestaMovimiento = await supabase
         .from('movimientos')
         .insert({
-            usuario_id: sesion.user.id,
-            cantidad: tarea.monedas,
-            motivo: 'tarea',
-            cumplimiento_id: cumplimiento.id,
-            fecha: diaDeLaApp(),
+          usuario_id: sesion.user.id,
+          cantidad: monedas,
+          motivo: 'tarea',
+          cumplimiento_id: cumplimiento.id,
+          fecha: diaDeLaApp(),
         })
 
       if (respuestaMovimiento.error) {
@@ -158,8 +133,55 @@ function App() {
       }
     }
 
-      setCompletadas([...completadas, tarea.id])
-      setSaldo(saldo + tarea.monedas)
+    setCumplimientosHoy([...cumplimientosHoy, cumplimiento])
+    setSaldo(saldo + monedas)
+  }
+
+  async function restarVez(tarea) {
+    const veces = vecesHoy(tarea)
+    if (veces === 0) return
+
+    const ultimo = cumplimientosHoy.find(
+      (cumplimiento) => cumplimiento.tarea_id === tarea.id && cumplimiento.numero === veces
+    )
+
+    const { error } = await supabase
+      .from('cumplimientos')
+      .delete()
+      .eq('tarea_id', tarea.id)
+      .eq('fecha', diaDeLaApp())
+      .eq('numero', veces)
+
+    if (error) {
+      console.error(error)
+      return
+    }
+
+    if (ultimo.monedas_ganadas > 0) {
+      const respuestaMovimiento = await supabase
+        .from('movimientos')
+        .insert({
+          usuario_id: sesion.user.id,
+          cantidad: -ultimo.monedas_ganadas,
+          motivo: 'tarea',
+          fecha: diaDeLaApp(),
+        })
+
+      if (respuestaMovimiento.error) {
+        console.error(respuestaMovimiento.error)
+        return
+      }
+    }
+
+    setCumplimientosHoy(cumplimientosHoy.filter((cumplimiento) => cumplimiento !== ultimo))
+    setSaldo(saldo - ultimo.monedas_ganadas)
+  }
+
+  function alternarTarea(tarea) {
+    if (estaCumplida(tarea)) {
+      restarVez(tarea)
+    } else {
+      sumarVez(tarea)
     }
   }
 
@@ -204,24 +226,33 @@ function App() {
 
   const habitosDeHoy = tareasDeHoy.filter((tarea) => tarea.frecuencia !== 'unica')
   const compromisosDeHoy = tareasDeHoy.filter((tarea) => tarea.frecuencia === 'unica')
-  const habitosCumplidos = habitosDeHoy.filter((tarea) => completadas.includes(tarea.id)).length
+  const habitosCumplidos = habitosDeHoy.filter((tarea) => estaCumplida(tarea)).length
   const porcentajeDelDia = habitosDeHoy.length === 0
     ? 0
     : Math.round((habitosCumplidos / habitosDeHoy.length) * 100)
   const habitosNecesarios = Math.round(habitosDeHoy.length * PORCENTAJE_DIA_CUMPLIDO)
-  const habitosQueFaltan = habitosNecesarios - habitosCumplidos 
+  const habitosQueFaltan = habitosNecesarios - habitosCumplidos
   const calificacion = calificarDia(habitosCumplidos, habitosNecesarios, habitosDeHoy.length)
 
   function rachaDe(tarea) {
     const fechas = historial
       .filter((cumplimiento) => cumplimiento.tarea_id === tarea.id)
       .map((cumplimiento) => cumplimiento.fecha)
-    return calcularRacha(fechas, completadas.includes(tarea.id), diaDeLaApp()) 
+    return calcularRacha(fechas, estaCumplida(tarea), diaDeLaApp())
   }
 
-  const totalMonedas = tareasDeHoy
-    .filter((tarea) => completadas.includes(tarea.id))
-    .reduce((suma, tarea) => suma + tarea.monedas, 0)
+  function vecesHoy(tarea) {
+    return cumplimientosHoy.filter((cumplimiento) => cumplimiento.tarea_id === tarea.id).length
+  }
+
+  function estaCumplida(tarea) {
+    return vecesHoy(tarea) >= tarea.meta
+  }
+
+  const totalMonedas = cumplimientosHoy.reduce(
+    (suma, cumplimiento) => suma + cumplimiento.monedas_ganadas,
+    0
+  )
 
   if (!sesion) {
     return <Login />
@@ -229,27 +260,27 @@ function App() {
   return (
     <>
       <h1>Hoy</h1>
-        <NuevaTarea
-          usuarioId={sesion.user.id}
-          onTareaCreada={(tareaNueva) => setTareas([...tareas, tareaNueva])}
-        />
+      <NuevaTarea
+        usuarioId={sesion.user.id}
+        onTareaCreada={(tareaNueva) => setTareas([...tareas, tareaNueva])}
+      />
       <button onClick={() => supabase.auth.signOut()}>Cerrar sesión</button>
       <p>Monedas de hoy: {totalMonedas}</p>
       <p>Saldo: {saldo} monedas</p>
       <p>Hábitos: {habitosCumplidos} de {habitosDeHoy.length} - meta del día: {habitosNecesarios}</p>
       {habitosQueFaltan > 0 && <p>Te faltan {habitosQueFaltan} para cumplir el día</p>}
       {calificacion && <p>{calificacion}</p>}
-      
+
       <h2>Hábitos</h2>
       <ul>
         {habitosDeHoy.map((tarea) => (
           <Tarea
-              key={tarea.id}
-              nombre={tarea.nombre}
-              monedas={tarea.monedas}
-              completada={completadas.includes(tarea.id)}
-              onToggle={() => alternarTarea(tarea)}
-              racha={tarea.frecuencia === 'diaria' ? rachaDe(tarea) : 0}
+            key={tarea.id}
+            nombre={tarea.nombre}
+            monedas={tarea.monedas}
+            completada={estaCumplida(tarea)}
+            onToggle={() => alternarTarea(tarea)}
+            racha={tarea.frecuencia === 'diaria' ? rachaDe(tarea) : 0}
           />
         ))}
       </ul>
@@ -257,31 +288,31 @@ function App() {
       <ul>
         {compromisosDeHoy.map((tarea) => (
           <Tarea
-              key={tarea.id}
-              nombre={tarea.nombre}
-              monedas={tarea.monedas}
-              completada={completadas.includes(tarea.id)}
-              onToggle={() => alternarTarea(tarea)}
-              racha={tarea.frecuencia === 'diaria' ? rachaDe(tarea) : 0}
+            key={tarea.id}
+            nombre={tarea.nombre}
+            monedas={tarea.monedas}
+            completada={estaCumplida(tarea)}
+            onToggle={() => alternarTarea(tarea)}
+            racha={tarea.frecuencia === 'diaria' ? rachaDe(tarea) : 0}
           />
         ))}
       </ul>
       <h2>Tienda</h2>
-        <NuevaRecompensa 
-          usuarioId={sesion.user.id}
-          onRecompensaCreada={(recompensaNueva) => setRecompensas([...recompensas, recompensaNueva])}
-        />
-        <ul>
-          {recompensas.map((recompensa) => (
-            <Recompensa 
-              key={recompensa.id}
-              nombre={recompensa.nombre}
-              costo={recompensa.costo}
-              puedeComprar={saldo >= recompensa.costo}
-              onComprar={() => comprarRecompensa(recompensa)}
-            />
-          ))}
-        </ul>
+      <NuevaRecompensa
+        usuarioId={sesion.user.id}
+        onRecompensaCreada={(recompensaNueva) => setRecompensas([...recompensas, recompensaNueva])}
+      />
+      <ul>
+        {recompensas.map((recompensa) => (
+          <Recompensa
+            key={recompensa.id}
+            nombre={recompensa.nombre}
+            costo={recompensa.costo}
+            puedeComprar={saldo >= recompensa.costo}
+            onComprar={() => comprarRecompensa(recompensa)}
+          />
+        ))}
+      </ul>
     </>
   )
 }
