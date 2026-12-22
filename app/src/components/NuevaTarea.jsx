@@ -44,7 +44,7 @@ function NuevaTarea({ usuarioId, onTareaCreada }) {
                 onChange={(evento) => setNombre(evento.target.value)}
             />
             <select value={monedas} onChange={(evento) => setMonedas(evento.target.value)}>
-                <option value="0">Sin monedas (agenda)</option>
+                <option value="0">Sin monedas</option>
                 <option value="5">Hábito chico (5)</option>
                 <option value="15">Casa (15)</option>
                 <option value="25">Bloque de 1hs (25)</option>
@@ -61,7 +61,7 @@ function NuevaTarea({ usuarioId, onTareaCreada }) {
                 }}
             >
                 <option value="diaria">Todos los días</option>
-                <option value="unica">Solo hoy</option>
+                <option value="unica">Compromiso (Solo hoy)</option>
             </select>
             <button type='submit'>Agregar</button>
             {error && <p>{error}</p>}

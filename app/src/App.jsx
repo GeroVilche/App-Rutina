@@ -7,8 +7,10 @@ import NuevaTarea from './components/NuevaTarea.jsx'
 import { diaDeLaApp } from './lib/fechas.js'
 import NuevaRecompensa from './components/NuevaRecompensa.jsx'
 import Recompensa from './components/Recompensa.jsx'
-import { tocaHoy } from './lib/tareas.js'
+import { tocaHoy, calificarDia } from './lib/tareas.js'
 import { calcularRacha } from './lib/rachas.js'
+
+const PORCENTAJE_DIA_CUMPLIDO = 0.7
 
 function App() {
   const [sesion, setSesion] = useState(null)
@@ -200,6 +202,16 @@ function App() {
 
   const tareasDeHoy = tareas.filter((tarea) => tocaHoy(tarea, diaDeLaApp()))
 
+  const habitosDeHoy = tareasDeHoy.filter((tarea) => tarea.frecuencia !== 'unica')
+  const compromisosDeHoy = tareasDeHoy.filter((tarea) => tarea.frecuencia === 'unica')
+  const habitosCumplidos = habitosDeHoy.filter((tarea) => completadas.includes(tarea.id)).length
+  const porcentajeDelDia = habitosDeHoy.length === 0
+    ? 0
+    : Math.round((habitosCumplidos / habitosDeHoy.length) * 100)
+  const habitosNecesarios = Math.round(habitosDeHoy.length * PORCENTAJE_DIA_CUMPLIDO)
+  const habitosQueFaltan = habitosNecesarios - habitosCumplidos 
+  const calificacion = calificarDia(habitosCumplidos, habitosNecesarios, habitosDeHoy.length)
+
   function rachaDe(tarea) {
     const fechas = historial
       .filter((cumplimiento) => cumplimiento.tarea_id === tarea.id)
@@ -224,15 +236,33 @@ function App() {
       <button onClick={() => supabase.auth.signOut()}>Cerrar sesión</button>
       <p>Monedas de hoy: {totalMonedas}</p>
       <p>Saldo: {saldo} monedas</p>
+      <p>Hábitos: {habitosCumplidos} de {habitosDeHoy.length} - meta del día: {habitosNecesarios}</p>
+      {habitosQueFaltan > 0 && <p>Te faltan {habitosQueFaltan} para cumplir el día</p>}
+      {calificacion && <p>{calificacion}</p>}
+      
+      <h2>Hábitos</h2>
       <ul>
-        {tareasDeHoy.map((tarea) => (
-          <Tarea  
-              key={tarea.id} 
-              nombre={tarea.nombre} 
-              monedas={tarea.monedas} 
+        {habitosDeHoy.map((tarea) => (
+          <Tarea
+              key={tarea.id}
+              nombre={tarea.nombre}
+              monedas={tarea.monedas}
               completada={completadas.includes(tarea.id)}
-              onToggle={() => alternarTarea(tarea)} 
-              racha={tarea.frecuencia === 'diaria' ? rachaDe(tarea) : 0} 
+              onToggle={() => alternarTarea(tarea)}
+              racha={tarea.frecuencia === 'diaria' ? rachaDe(tarea) : 0}
+          />
+        ))}
+      </ul>
+      <h2>Compromisos</h2>
+      <ul>
+        {compromisosDeHoy.map((tarea) => (
+          <Tarea
+              key={tarea.id}
+              nombre={tarea.nombre}
+              monedas={tarea.monedas}
+              completada={completadas.includes(tarea.id)}
+              onToggle={() => alternarTarea(tarea)}
+              racha={tarea.frecuencia === 'diaria' ? rachaDe(tarea) : 0}
           />
         ))}
       </ul>
