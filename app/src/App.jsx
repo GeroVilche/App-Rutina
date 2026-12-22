@@ -235,10 +235,18 @@ function App() {
   const calificacion = calificarDia(habitosCumplidos, habitosNecesarios, habitosDeHoy.length)
 
   function rachaDe(tarea) {
-    const fechas = historial
-      .filter((cumplimiento) => cumplimiento.tarea_id === tarea.id)
-      .map((cumplimiento) => cumplimiento.fecha)
-    return calcularRacha(fechas, estaCumplida(tarea), diaDeLaApp())
+    const filas = historial.filter((cumplimiento) => cumplimiento.tarea_id === tarea.id)
+
+    const vecesPorDia = {}
+    for (const fila of filas) {
+      vecesPorDia[fila.fecha] = (vecesPorDia[fila.fecha] || 0) + 1
+    }
+
+    const fechasCumplidas = Object.keys(vecesPorDia).filter(
+      (fecha) => vecesPorDia[fecha] >= tarea.meta
+    )
+
+    return calcularRacha(fechasCumplidas, estaCumplida(tarea), diaDeLaApp())
   }
 
   function vecesHoy(tarea) {
@@ -281,6 +289,11 @@ function App() {
             completada={estaCumplida(tarea)}
             onToggle={() => alternarTarea(tarea)}
             racha={tarea.frecuencia === 'diaria' ? rachaDe(tarea) : 0}
+            veces={vecesHoy(tarea)}
+            meta={tarea.meta}
+            maximo={tarea.maximo}
+            onSumar={() => sumarVez(tarea)}
+            onRestar={() => restarVez(tarea)}
           />
         ))}
       </ul>
@@ -294,6 +307,11 @@ function App() {
             completada={estaCumplida(tarea)}
             onToggle={() => alternarTarea(tarea)}
             racha={tarea.frecuencia === 'diaria' ? rachaDe(tarea) : 0}
+            veces={vecesHoy(tarea)}
+            meta={tarea.meta}
+            maximo={tarea.maximo}
+            onSumar={() => sumarVez(tarea)}
+            onRestar={() => restarVez(tarea)}
           />
         ))}
       </ul>
